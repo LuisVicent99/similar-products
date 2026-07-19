@@ -1,0 +1,10 @@
+services:
+  similar-products:
+    build:
+      context: ${SIMILAR_PRODUCTS_DIR:-./similar-products-api}
+    ports:
+      - "5000:5000"
+    environment:
+      - EXISTING_APIS_BASE_URL=http://simulado:80
+    depends_on:
+      - simulado
