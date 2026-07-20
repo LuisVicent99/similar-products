@@ -3,37 +3,67 @@
 Solution for the [backendDevTest](https://github.com/dalogax/backendDevTest) technical challenge:
 a reactive Spring Boot service that exposes `GET /product/{productId}/similar` on port **5000**,
 returning the full detail of the products similar to a given one, ordered by similarity.
-It composes the two existing APIs (`/product/{id}/similarids` and `/product/{id}`) served by the
-`simulado` mock on `http://localhost:3001`.
+
+It composes the two existing APIs (`GET /product/{id}/similarids` and `GET /product/{id}`) served
+by the challenge's `simulado` mock on `http://localhost:3001`.
+
+> **Important:** the mocks are NOT part of this repository. They live in the original
+> [backendDevTest](https://github.com/dalogax/backendDevTest) repo and must be running
+> before you start this application (see [Quick start](#quick-start)).
 
 ## Requirements
 
-- Java 25 (JDK)
+- Java 25 (JDK) — make sure `JAVA_HOME` points to a JDK 25 installation
 - Maven 3.9+
 - Docker + Docker Compose (for the mocks, the containerized run and the k6 self-evaluation)
 
-## Running locally
+## Quick start
 
-Start the mocks from a clone of the original repo:
+**1. Clone the challenge repo and start the mocks** (once):
 
 ```bash
+git clone https://github.com/dalogax/backendDevTest.git
+cd backendDevTest
 docker compose up -d simulado
 ```
 
-Then run the application:
+Verify the mock answers:
+
+```bash
+curl http://localhost:3001/product/1/similarids   # → [2,3,4]
+```
+
+**2. Run this application** (from this repo's root):
 
 ```bash
 mvn spring-boot:run
 ```
 
-Smoke test:
+**3. Smoke test:**
 
 ```bash
 curl http://localhost:5000/product/1/similar
+# → [{"id":"2","name":"Dress","price":19.99,"availability":true}, ...]
 ```
 
 The base URL of the existing APIs is configurable through the `EXISTING_APIS_BASE_URL`
 environment variable (default `http://localhost:3001`).
+
+## Tests
+
+Tests are fully self-contained: they start their own **WireMock** server on a dynamic port,
+so they do **not** need the `simulado` mock or Docker.
+
+```bash
+mvn test        # unit tests (service) + HTTP adapter integration tests (WireMock)
+mvn verify      # everything above plus the end-to-end tests (failsafe runs *IT / @Tag("e2e"))
+```
+
+- **Unit** — `GetSimilarProductsServiceTest`: use-case behavior with mocked ports (StepVerifier).
+- **Integration** — `ExistingApisAdapterTest`: response mapping, 404 propagation, retry,
+  circuit breaker and cache behavior against WireMock.
+- **End-to-end** — `SimilarProductsE2EIT`: the full app on a random port exercised with
+  REST Assured against WireMock (success, root 404, missing/slow/failing similar omitted, empty list).
 
 ## Running with Docker
 
@@ -53,19 +83,6 @@ docker compose up -d --build similar-products
 
 Inside the compose network the service talks to the mock directly at `http://simulado:80`.
 Port 5000 is published on the host because the k6 script targets `http://host.docker.internal:5000`.
-
-## Tests
-
-```bash
-mvn test        # unit tests (service) + HTTP adapter integration tests (WireMock)
-mvn verify      # everything above plus the end-to-end tests (failsafe runs *IT / @Tag("e2e"))
-```
-
-- **Unit** — `GetSimilarProductsServiceTest`: use-case behavior with mocked ports (StepVerifier).
-- **Integration** — `ExistingApisAdapterTest`: response mapping, 404 propagation, retry,
-  circuit breaker and cache behavior against WireMock.
-- **End-to-end** — `SimilarProductsE2EIT`: the full app on a random port exercised with
-  REST Assured against WireMock (success, root 404, missing/slow/failing similar omitted, empty list).
 
 ## k6 self-evaluation
 
